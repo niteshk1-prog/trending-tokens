@@ -82,7 +82,7 @@ export default function Home() {
 
         {/* Footer */}
         <footer className="mt-12 text-center text-gray-600 text-sm">
-          <p>Tracking {5} KOL wallets on Solana Mainnet</p>
+          <p>KOL wallets powered by Kolscan</p>
           <p className="text-xs mt-1">Data refreshes every 30 seconds</p>
         </footer>
       </div>

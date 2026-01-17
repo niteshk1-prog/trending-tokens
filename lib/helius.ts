@@ -1,5 +1,5 @@
 import { TokenPurchase, SwapInfo } from './types';
-import { KOL_WALLETS, getKOLLabel } from './kols';
+import { fetchKOLWallets, getKOLLabel } from './kols';
 
 const HELIUS_API_KEY = 'fba89db8-596f-4e23-9827-7a0189387cb9';
 const HELIUS_RPC_URL = `https://mainnet.helius-rpc.com/?api-key=${HELIUS_API_KEY}`;
@@ -98,23 +98,32 @@ export function extractSwaps(transactions: any[], walletAddress: string): SwapIn
 export async function getAllKOLPurchases(minutesAgo: number = 10): Promise<TokenPurchase[]> {
   const allPurchases: TokenPurchase[] = [];
 
-  // Fetch transactions for all KOL wallets in parallel
-  const txPromises = KOL_WALLETS.map(async (kol) => {
-    const transactions = await getRecentTransactions(kol.address, minutesAgo);
-    const swaps = extractSwaps(transactions, kol.address);
+  // Fetch KOL wallets from Kolscan API
+  const kolWallets = await fetchKOLWallets();
+  console.log(`Tracking ${kolWallets.length} KOL wallets`);
 
-    return swaps.map((swap) => ({
-      kolAddress: kol.address,
-      kolLabel: kol.label,
-      tokenMint: swap.tokenOut,
-      amountUsd: 0, // Will be enriched later with price data
-      timestamp: swap.timestamp,
-      signature: swap.signature,
-    }));
-  });
+  // Fetch transactions for all KOL wallets in parallel (batch to avoid rate limits)
+  const batchSize = 10;
+  for (let i = 0; i < kolWallets.length; i += batchSize) {
+    const batch = kolWallets.slice(i, i + batchSize);
 
-  const results = await Promise.all(txPromises);
-  results.forEach((purchases) => allPurchases.push(...purchases));
+    const txPromises = batch.map(async (kol) => {
+      const transactions = await getRecentTransactions(kol.address, minutesAgo);
+      const swaps = extractSwaps(transactions, kol.address);
+
+      return swaps.map((swap) => ({
+        kolAddress: kol.address,
+        kolLabel: kol.label,
+        tokenMint: swap.tokenOut,
+        amountUsd: 0, // Will be enriched later with price data
+        timestamp: swap.timestamp,
+        signature: swap.signature,
+      }));
+    });
+
+    const results = await Promise.all(txPromises);
+    results.forEach((purchases) => allPurchases.push(...purchases));
+  }
 
   return allPurchases;
 }
